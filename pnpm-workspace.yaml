@@ -1,0 +1,10 @@
+packages:
+  - apps/*
+allowBuilds:
+  '@prisma/engines': false
+  '@prisma/client': false
+  '@nestjs/core': false
+  prisma: true
+  argon2: true
+  esbuild: true
+  sharp: true

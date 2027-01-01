@@ -1,0 +1,67 @@
+services:
+  db: &postgres
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: applyflow
+      POSTGRES_PASSWORD: local-only
+      POSTGRES_DB: applyflow
+    ports: ["127.0.0.1:5432:5432"]
+    volumes: ["data:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U applyflow"]
+      interval: 10s
+      start_interval: 2s
+      start_period: 15s
+      timeout: 3s
+      retries: 20
+    networks: [storage]
+  db-test:
+    <<: *postgres
+    ports: ["127.0.0.1:5433:5432"]
+    volumes: []
+    tmpfs: [/var/lib/postgresql/data]
+  migrate:
+    build: {context: ., dockerfile: apps/api/Dockerfile, target: migrate}
+    environment:
+      DATABASE_URL: &db-url postgresql://applyflow:local-only@db:5432/applyflow
+    depends_on:
+      db: {condition: service_healthy}
+    networks: [storage]
+  api:
+    build: {context: ., dockerfile: apps/api/Dockerfile}
+    environment:
+      DATABASE_URL: *db-url
+      JWT_SECRET: ${JWT_SECRET:-}
+      TRUSTED_ORIGINS: ${TRUSTED_ORIGINS:-http://localhost:3000}
+      LOCAL_COMPOSE: "1"
+      AI_PROVIDER: ${AI_PROVIDER:-mock}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+    networks: [storage, backend]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/api/v1/auth/me').then(r=>process.exit(r.status===401?0:1))"]
+      interval: 5s
+      timeout: 4s
+      retries: 20
+  web:
+    build: {context: ., dockerfile: apps/web/Dockerfile}
+    environment:
+      API_ORIGIN: http://api:3001
+      TRUSTED_ORIGINS: ${TRUSTED_ORIGINS:-http://localhost:3000}
+      HOSTNAME: 0.0.0.0
+    depends_on:
+      api: {condition: service_healthy}
+    ports: ["127.0.0.1:3000:3000"]
+    networks: [backend]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/v1/auth/me').then(r=>process.exit(r.status===401?0:1))"]
+      interval: 5s
+      timeout: 4s
+      retries: 20
+volumes:
+  data:
+networks:
+  storage:
+  backend:

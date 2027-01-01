@@ -1,0 +1,27 @@
+{
+  "name": "applyflow",
+  "private": true,
+  "packageManager": "pnpm@11.25.0",
+  "scripts": {
+    "lint": "eslint apps/api apps/web",
+    "typecheck": "tsc --noEmit && pnpm --filter @applyflow/web typecheck",
+    "test": "pnpm -r --workspace-concurrency=1 test",
+    "build": "pnpm -r --workspace-concurrency=1 build",
+    "dev": "node --env-file-if-exists=.env --import tsx apps/api/src/main.ts",
+    "db:generate": "node scripts/generate.cjs",
+    "db:migrate": "prisma migrate deploy",
+    "db:seed": "node --env-file-if-exists=.env --import tsx apps/api/prisma/seed.ts",
+    "postinstall": "pnpm db:generate",
+    "dev:web": "pnpm --filter @applyflow/web dev"
+  },
+  "devDependencies": {
+    "prisma": "7.8.0",
+    "typescript": "5.9.3",
+    "tsx": "4.21.0",
+    "eslint": "9.39.2",
+    "typescript-eslint": "8.53.1",
+    "prettier": "3.8.1",
+    "@types/node": "24.10.1",
+    "dotenv": "17.2.3"
+  }
+}
